@@ -17,14 +17,15 @@ window.Online = (() => {
 
   // ---------- wejście ----------
   function open(code) {
-    const S = A.S, q = code || new URLSearchParams(location.search).get('pokoj') || ''; if (!S.sid) S.sid = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); const j = A.J(S.sel[0]); if (S.nick == null) S.nick = ''; A.save(); A.calm(); A.loadHill(A.hill(S.hill), { light: A.hill(S.hill).light, snow: 0, fog: 0, crowd: 1, wind: 0 });
+    const S = A.S, q = code || new URLSearchParams(location.search).get('pokoj') || ''; A.sid(); const j = A.J(S.sel[0]); if (S.nick == null) S.nick = ''; A.save(); A.calm(); A.loadHill(A.hill(S.hill), { light: A.hill(S.hill).light, snow: 0, fog: 0, crowd: 1, wind: 0 });
     A.show('online', `<section class="panel nar">${A.head('Gra online', 'Wszyscy skaczą naraz, na tej samej skoczni')}<div class="body"><div class="sec"><h3>Twój nick</h3><input type="text" id="nick" maxlength="14" autocomplete="off" placeholder="Np. Mateusz" value="${A.esc(S.nick)}"></div>
       <div class="sec"><h3>Strój i styl</h3><div class="row">${A.flag(j.nat)}<b class="gr">${A.esc(j.name)}</b><button class="btn s" id="who">Zmień</button></div><p class="sub">Forma jest u wszystkich taka sama, liczy się tylko skok.</p></div>
       <div class="sec"><h3>Mam kod pokoju</h3><div class="join"><input type="text" id="code" maxlength="4" autocomplete="off" aria-label="Kod pokoju" placeholder="ABCD" value="${A.esc(q.slice(0, 4).toUpperCase())}"><button class="btn ${q ? 'p' : 'k'}" id="join">Dołącz</button></div></div>
-      <div class="sec"><h3>Nie mam kodu</h3><button class="btn ${q ? '' : 'p'}" id="new">Załóż pokój dla znajomych</button><button class="btn" id="quick">Szybka gra z kimkolwiek</button></div></div></section>`);
+      <div class="sec"><h3>Nie mam kodu</h3><button class="btn ${q ? '' : 'p'}" id="new">Załóż pokój dla znajomych</button><button class="btn" id="quick">Szybka gra z kimkolwiek</button></div>
+      <div class="sec"><h3>Sam przeciwko wszystkim</h3><button class="btn" id="recs">Rekordy online</button></div></div></section>`);
     const go = m => { S.nick = A.$('#nick').value.trim(); A.save(); if (!S.nick) { A.$('#nick').focus(); return A.toast('Najpierw wpisz nick.'); } A.snd.on(); connect(m); };
     A.$('#nick').onchange = e => { S.nick = e.target.value.trim(); A.save(); }; A.$('#code').onkeydown = e => { if (e.key === 'Enter') A.$('#join').click(); };
-    A.on('.back', A.menu); A.on('#who', () => A.picker(() => open(A.$('#code') ? '' : q), 1)); A.on('#new', () => go({ new: 1 })); A.on('#quick', () => go({ quick: 1 })); A.on('#join', () => { const c = A.$('#code').value.trim().toUpperCase(); if (c.length !== 4) return A.toast('Kod ma cztery znaki.'); go({ code: c }); });
+    A.on('.back', A.menu); A.on('#recs', () => Records.open()); A.on('#who', () => A.picker(() => open(A.$('#code') ? '' : q), 1)); A.on('#new', () => go({ new: 1 })); A.on('#quick', () => go({ quick: 1 })); A.on('#join', () => { const c = A.$('#code').value.trim().toUpperCase(); if (c.length !== 4) return A.toast('Kod ma cztery znaki.'); go({ code: c }); });
   }
 
   // ---------- stan pokoju z serwera ----------
@@ -73,14 +74,14 @@ window.Online = (() => {
     A.startJump(h, R.cond, o, { human: true, help: R.opt.help, pos: bib, sub: `Online, ${rd === 1 ? '1. seria' : 'seria finałowa'}`, info: () => `<div class="tv" id="oinf">${lead()}</div>`, onEnd(r, P) { A.best(h, r, P); send1({ gate: P.o.gate, rec: SIM.pack(P.rec) }); }, done: () => { if (R) table(); }, quit: () => { send1({}); if (R) table(); } });
   }
   function replay(d) {
-    if (!R || view !== 'table' || A.play) return; const h = A.hill(R.hill), bot = d.bot && A.JUMPERS.find(j => j.id === d.bot), o = Object.assign({}, d.o, { j: bot ? Object.assign({}, bot, { bib: d.bib }) : Object.assign({}, d.j, { bib: d.bib }) }); if (!bot) o.help = d.help; const q = SIM.play(h, o, d.rec); if (!q) return; const k = key;
-    A.sting(A.esc(o.j.name), () => { if (key !== k || !R || A.play) return; view = 'jump'; A.startJump(h, R.cond, o, { human: false, help: bot ? null : d.help, pos: d.bib, sub: 'Powtórka', done: () => { if (R) table(); }, quit: () => { if (R) table(); } }); const P = A.play; P.rec = q.inputs; P.r = q.s.result(); P.card = A.card(P.r, P); A.startReplay(); });
+    if (!R || view !== 'table' || A.play) return; const h = A.hill(R.hill), bot = d.bot && A.JUMPERS.find(j => j.id === d.bot), o = Object.assign({}, d.o, { j: bot ? Object.assign({}, bot, { bib: d.bib }) : Object.assign({}, d.j, { bib: d.bib }) }); if (!bot) o.help = d.help; const k = key;
+    Records.watch({ h, cond: R.cond, o, rec: d.rec, bot: !!bot, help: d.help, pos: d.bib }, () => key === k && R, () => { view = 'jump'; }, () => { if (R) table(); });
   }
 
   // ---------- tabela ----------
   function table() {
     view = 'table'; const h = A.hill(R.hill), f = R.phase, y = A.$('.body') && A.$('.body').scrollTop, r = R.round; A.calm(); A.loadHill(h, R.cond);
-    const L = R.P.filter(p => p.in).sort((a, b) => b.total - a.total || !!b.res[r - 1] - !!a.res[r - 1]), wait = f === 'jump', cell = (p, i) => { const q = p.res[i]; return q ? q.x ? 'brak' : `${A.nf(q.d)}${q.f ? ' <small>upadek</small>' : ''}` : i < r && wait ? '<small>skacze…</small>' : ''; };
+    const L = R.P.filter(p => p.in).sort((a, b) => b.total - a.total || !!b.res[r - 1] - !!a.res[r - 1]), wait = f === 'jump', cell = (p, i) => { const q = p.res[i]; return q ? q.x ? 'brak' : `${A.nf(q.d)}${q.f ? ' <small>upadek</small>' : ''}${q.k ? ` <small class="rk">${q.k === 1 ? 'rekord' : q.k + '. w rekordach'}</small>` : ''}` : i < r && wait ? '<small>skacze…</small>' : ''; };
     const see = p => { const q = p.res[r - 1] && !p.res[r - 1].x ? r : p.res[0] && !p.res[0].x ? 1 : 0; return q ? `<button class="btn s" data-w="${p.id}" data-r="${q}">Zobacz</button>` : ''; }, next = R.P.filter(p => !p.in && !p.bot);
     const pod = f === 'final' && L.length > 1 ? `<div class="pod">${[1, 0, 2].map(i => L[i] && L[i].total ? `<div>${A.flag(L[i].nat)}<big>${i + 1}</big>${A.esc(L[i].name)}<br>${A.nf(L[i].total)}</div>` : '<span></span>').join('')}</div>` : '', gen = R.P.filter(p => p.pts).sort((a, b) => b.pts - a.pts);
     A.show('online', `<section class="panel" style="width:min(600px,100%)">${A.head(h.city + ' HS ' + h.HS, `Pokój ${R.code}, konkurs ${R.n}`)}<div class="body"><div class="next"><div class="gr"><b>${wait ? 'Czekamy na resztę' : f === 'pause' ? 'Zaraz seria finałowa' : 'Koniec konkursu'}</b><span class="sub">${wait ? `${L.filter(p => p.res[r - 1]).length} z ${L.length} już po skoku` : f === 'pause' ? 'Każdy skacze jeszcze raz, noty się sumują' : host() ? 'Możesz od razu losować następną skocznię' : 'Następna skocznia za chwilę'}</span></div><span class="clk" data-left>${left()} s</span></div>${pod}

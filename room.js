@@ -1,20 +1,12 @@
 // Pokój online: wszyscy skaczą w tym samym czasie, na tej samej skoczni i przy tym samym wietrze.
 // Serwer odtwarza każdy skok z zapisu ruchów gracza, więc wynik liczy sam, a nie przyjmuje na słowo.
-const G = require('./gra');
-const { Jump, juryGate, build, gauss, clamp, windProf } = G.SIM, { HILLS, JUMPERS, NATIONS, BRANDS, hill } = G.DATA, PTS = G.COMP.PTS;
+const G = require('./gra'), { look, text } = require('./look');
+const { Jump, juryGate, build, gauss, clamp, windProf } = G.SIM, { HILLS, JUMPERS, hill } = G.DATA, PTS = G.COMP.PTS;
 const K = +process.env.TEMPO || 1; // testy skracają czekanie
 const T = { draw: 6500 * K, jump: 75000 * K, pause: 9000 * K, final: 45000 * K, gone: 60000 * K }, MAX = 16;
 const ABC = 'ABCDEFGHJKLMNPRSTUVWXYZ23456789', rnd = a => a[Math.random() * a.length | 0], code = () => Array.from({ length: 4 }, () => rnd(ABC)).join('');
-const num = (v, a, b, d) => typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d, col = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d;
-const text = (v, n, d) => { const s = String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f<>]/g, '').trim(); return Array.from(s).slice(0, n).join('') || d; };
-// wygląd i styl skoczka od gracza; siła jest u wszystkich taka sama
-function look(j, name) {
-  j = j && typeof j === 'object' ? j : {}; const s = j.st && typeof j.st === 'object' ? j.st : {};
-  return { name, nat: NATIONS[j.nat] ? j.nat : 'POL', suit: col(j.suit, '#d8202f'), suit2: col(j.suit2, '#ffffff'), helmet: col(j.helmet, '#ffffff'), goggles: col(j.goggles, '#f08a24'), gloves: col(j.gloves, '#15171b'), skis: col(j.skis, '#d8202f'), skin: col(j.skin, '#e8b896'), bibCol: '#ffd400', brand: BRANDS.some(b => b.id === j.brand) ? j.brand : BRANDS[0].id,
-    st: { v: num(s.v, 0, 24, 14), pitch: num(s.pitch, -5, 7, 0), edge: num(s.edge, 0, 20, 8), arms: num(s.arms, 0, 1, .25), gap: num(s.gap, 0, 14, 7), hip: num(s.hip, -1, 1, 0) }, r: 88, fly: 0, land: 80 };
-}
 class Room {
-  constructor(pub, onEmpty) { this.code = code(); this.pub = !!pub; this.onEmpty = onEmpty; this.P = []; this.seq = 0; this.phase = 'lobby'; this.n = 0; this.round = 0; this.opt = { hill: '', help: 1, bots: 0 }; this.recs = {}; this.last = []; this.timer = null; this.until = 0; }
+  constructor(pub, onEmpty, records) { this.records = records; this.code = code(); this.pub = !!pub; this.onEmpty = onEmpty; this.P = []; this.seq = 0; this.phase = 'lobby'; this.n = 0; this.round = 0; this.opt = { hill: '', help: 1, bots: 0 }; this.recs = {}; this.last = []; this.timer = null; this.until = 0; }
   get live() { return this.P.filter(p => p.ws); }
   get host() { return this.live[0] || null; }
   join(ws, m) {
@@ -47,7 +39,7 @@ class Room {
   result(p, m) {
     if (this.phase !== 'jump' || m.k !== this.n * 10 + this.round || !p.in || p.res[this.round - 1]) return; let r = null;
     if (m.rec) { const o = Object.assign({}, this.o, { j: p.j, help: this.opt.help, gate: clamp(m.gate | 0, Math.max(1, this.o.juryGate - 5), this.o.juryGate) }); const q = G.SIM.play(this.hill, o, m.rec); if (q) { r = q.s.result(); this.recs[p.id + this.round] = { o: Object.assign({}, o, { j: null }), rec: m.rec }; } }
-    this.score(p, r); this.push(); this.check();
+    this.score(p, r); if (r && this.records && this.opt.help <= 1) { const k = this.records.add(this.hill, p, r, this.recs[p.id + this.round].o, m.rec, 'o'); if (k) p.res[this.round - 1].k = k; } this.push(); this.check();
   }
   check() { if (this.phase !== 'jump' || this.closing) return; const w = this.live.filter(p => p.in); if (w.length && w.every(p => p.res[this.round - 1])) this.endRound(); }
   endRound() {
@@ -72,4 +64,4 @@ class Room {
   send(p, m) { if (p.ws && p.ws.readyState === 1) p.ws.send(JSON.stringify(m)); }
   push() { if (this.dead) return; for (const p of this.live) this.send(p, this.state(p)); }
 }
-module.exports = { Room, MAX, look, text };
+module.exports = { Room, MAX };

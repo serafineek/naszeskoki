@@ -27,5 +27,12 @@
    node server.js            port ustawia zmienna PORT, domyślnie 3000
    docker build -t skoki . && docker run -p 3000:3000 skoki
 
-Pokoje i wyniki żyją w pamięci. Po restarcie serwera znikają.
+5. REKORDY ONLINE NA STAŁE
+   - Na swoim komputerze nic nie trzeba, są w pliku zapis\rekordy.json.
+   - Na Renderze: załóż darmową bazę na neon.com, kliknij Connect i skopiuj adres
+     zaczynający się od postgresql://. Na Renderze wejdź w usługę, Environment,
+     dodaj zmienną DATABASE_URL z tym adresem i zapisz.
+   - Adres bazy to hasło. Nie wrzucaj go na GitHuba i nikomu nie wysyłaj.
+
+Pokoje i punkty z pokoju żyją w pamięci. Po restarcie serwera znikają.
 W jednym pokoju mieści się 16 graczy.

@@ -19,6 +19,8 @@ Gra jest pod adresem http://localhost:3000. Inny port ustawia zmienna `PORT`.
 
 **Stały adres (Render):** na render.com wybierz New, Blueprint i wskaż to repozytorium. Ustawienia są w `render.yaml`.
 
+**Rekordy online na stałe:** załóż darmową bazę na [neon.com](https://neon.com), skopiuj adres połączenia i wklej go na Renderze w Environment jako `DATABASE_URL`. Tabela w bazie zakłada się sama. Bez tej zmiennej rekordy są w pliku `zapis/rekordy.json`, a na darmowym Renderze taki plik znika po restarcie. Adres bazy to hasło, nie wrzucaj go do repozytorium.
+
 **Docker:**
 
 ```
@@ -35,8 +37,10 @@ Więcej, także o Azure, jest w `CZYTAJ.txt`.
 | `gra/online.js` | ekrany gry online |
 | `server.js` | wydaje pliki gry i obsługuje połączenia |
 | `room.js` | pokój: losowanie skoczni, serie, liczenie wyników |
+| `records.js`, `look.js` | rekordy online i sprawdzanie danych od gracza |
+| `gra/rekordy.js` | ekrany rekordów |
 | `start.js`, `start.bat` | uruchomienie na własnym komputerze razem z linkiem dla znajomych |
 
 Serwer sam odtwarza każdy skok z ruchów gracza, więc wynik zawsze liczy on, a nie przeglądarka.
 
-Biblioteki: [three.js](https://threejs.org) i [ws](https://github.com/websockets/ws), obie na licencji MIT. `ws` leży w `node_modules`, żeby `start.bat` działał bez instalowania czegokolwiek.
+Biblioteki: [three.js](https://threejs.org), [ws](https://github.com/websockets/ws) i [pg](https://github.com/brianc/node-postgres), wszystkie na licencji MIT. `ws` i `pg` leżą w `node_modules`, żeby `start.bat` działał bez instalowania czegokolwiek.
