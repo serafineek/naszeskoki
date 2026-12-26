@@ -1,0 +1,31 @@
+﻿NASZE SKOKI, SERWER GRY ONLINE
+
+1. NA SWOIM KOMPUTERZE (Windows)
+   - Wypakuj cały ZIP do zwykłego folderu.
+   - Uruchom start.bat. Windows może ostrzec przed nieznanym plikiem:
+     kliknij "Więcej informacji", potem "Uruchom mimo to".
+   - Za pierwszym razem pobiorą się dwa programy (razem około 150 MB):
+     Node.js z nodejs.org i cloudflared z GitHuba firmy Cloudflare.
+   - W oknie pojawi się link kończący się na trycloudflare.com. Wyślij go znajomym.
+   - W grze: Online, wpisz nick, "Załóż pokój dla znajomych", "Kopiuj link".
+   - Link działa, dopóki okno jest otwarte. Przy następnym uruchomieniu będzie inny.
+   Każdy, kto ma link, wejdzie do gry. Serwer wydaje tylko pliki gry, nic więcej z komputera.
+
+2. STAŁY ADRES ZA DARMO (Render)
+   - Wrzuć zawartość tego folderu na GitHuba (bez folderu "narzedzia").
+   - Na render.com wybierz New, Blueprint i wskaż to repozytorium.
+     Ustawienia są w pliku render.yaml.
+   - Po 15 minutach bez graczy serwer zasypia. Pierwsze wejście trwa wtedy około minuty.
+
+3. AZURE
+   - App Service, Linux, Node 22, polecenie startowe: node server.js
+   - W ustawieniach aplikacji włącz Web sockets, jeśli jest taki przełącznik.
+   - Darmowy plan F1 wpuszcza najwyżej 5 połączeń naraz, więc bierz co najmniej Basic.
+   - Ustaw jedną instancję: pokoje są w pamięci jednego serwera.
+
+4. DOWOLNY SERWER
+   node server.js            port ustawia zmienna PORT, domyślnie 3000
+   docker build -t skoki . && docker run -p 3000:3000 skoki
+
+Pokoje i wyniki żyją w pamięci. Po restarcie serwera znikają.
+W jednym pokoju mieści się 16 graczy.
