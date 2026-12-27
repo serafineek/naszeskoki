@@ -33,7 +33,9 @@
   W.low = S.q === 'low'; const dpr = () => devicePixelRatio || 1, prOf = () => S.q === 'low' ? 1 : S.q === 'max' ? Math.max(1.5, Math.min(dpr(), 2)) : Math.min(dpr(), 1.75) * (S.hd === 1 && dpr() < 1.5 ? 1.5 : 1); W.pr = prOf(); W.camMode = S.cam;
   let Z = 1; // na dużym ekranie napisy i panele rosną razem z nim
   const fit = () => { Z = Math.max(1, Math.min(innerWidth / 1600, innerHeight / 800, 3)); document.documentElement.style.setProperty('--z', Z.toFixed(3)); W.size(innerWidth, innerHeight); }; fit(); addEventListener('resize', fit);
-  let loaded = ''; const loadHill = (h, c) => { const k = h.id + JSON.stringify([c.light, c.snow, c.fog, c.crowd, W.low]); W.pvK = ''; if (k !== loaded) { W.load(h, c); loaded = k; } else W.cond = c; if (!W.rig) W.setJumper(J(S.sel[0])); };
+  // sponsor zawodów losuje się przy zmianie skoczni i przed każdym konkursem; seed: w pokoju online wszyscy widzą ten sam
+  let spKey = '', spUsed = false; const sponsor = (h, seed) => { const k = h.id + '|' + (seed || ''); if (seed ? k === spKey : spKey.startsWith(h.id + '|')) return; spKey = k; spUsed = false; W.plast = Plastron.pick(seed, W.plast); };
+  let loaded = ''; const loadHill = (h, c, seed) => { sponsor(h, seed); const k = h.id + W.plast.id + JSON.stringify([c.light, c.snow, c.fog, c.crowd, W.low]); W.pvK = ''; if (k !== loaded) { W.load(h, c); loaded = k; } else W.cond = c; if (!W.rig) W.setJumper(J(S.sel[0]), 0, 'own'); };
 
   // ---------- pętla ----------
   let warm = 0, play = null, view = 'menu', attract = null, last = 0, acc = 0, slow = .02, slowT = 0, fastT = 0, hdAt = 0, pose = 'lot';
@@ -52,7 +54,7 @@
     }
     if (play) return frame(dt);
     if (view === 'maker') return W.preview(dt, pose);
-    if (!attract || attract.done || attract.runT > 7) { const l = JUMPERS[Math.random() * 40 | 0]; W.setJumper(l, 1 + Math.random() * 50 | 0); attract = new Jump(W.h, { j: l, gate: build(W.h).baseGate, wind: { mean: 0, gust: .3, cross: 0 }, seed: Math.random() * 1e9 | 0 }); }
+    if (!attract || attract.done || attract.runT > 7) { const l = JUMPERS[Math.random() * 40 | 0]; W.setJumper(l, EV && EV.list.includes(l) ? l.bib : 1 + Math.random() * 50 | 0, !!EV && isGold(EV, l)); attract = new Jump(W.h, { j: l, gate: build(W.h).baseGate, wind: { mean: 0, gust: .3, cross: 0 }, seed: Math.random() * 1e9 | 0 }); }
     if (attract.h !== W.h) { attract = null; return; } acc = Math.min(acc + dt, .1); while (acc >= DT) { snap(attract); attract.step(DT, attract.ai()); acc -= DT; } attract.k = acc / DT; W.orbit(dt, attract);
   }
   // gracz steruje, a zapis wejść pozwala odtworzyć identyczny skok w powtórce
@@ -114,11 +116,12 @@
 
   // ---------- HUD ----------
   const camN = { bok: 'Z boku', za: 'Zza pleców', oczy: 'Z oczu', tv: 'TV' };
+  const bibCss = () => { const b = W.bibNow, s = b && !b.col && (b.gold ? Plastron.GOLD : b.sp); return s ? `style="background:${s.bg};color:${s.ink}"` : ''; }; // numer w kolorach plastronu
   function drawHud() {
     const P = play; if (!P) { hud.hidden = true; return; } const s = P.s, o = P.o, j = o.j; hud.hidden = false; document.body.classList.toggle('t', touch && P.human && !P.replay && s.phase === 'air');
     const G = P.guide && !P.replay && !P.shown;
     hud.innerHTML = `<div class="wx"><div><small>Wiatr</small><span id="wv">${wtxt(o.wind.mean)}</span></div><svg viewBox="-18 -18 36 36" aria-hidden="true"><g id="wa"><path d="M-13 0H7M1-8L10 0L1 8" fill="none" stroke="#d8202f" stroke-width="5"/></g></svg><div><small>Belka</small>${o.gate}</div><div><small>Prędkość</small><span id="sp">0</span> km/h</div></div>
-    ${P.shown ? '' : `<div class="tag"><div class="no">${P.pos || o.j.bib || 1}</div><div class="w"><b>${flag(j.nat)}${esc(j.name)}</b><small id="ri">${esc(P.replay ? 'Dojazd do progu' : P.sub || '')}</small></div>${P.info && !P.replay ? P.info() : ''}</div>`}
+    ${P.shown ? '' : `<div class="tag"><div class="no" ${bibCss()}>${P.pos || o.j.bib || 1}</div><div class="w"><b>${flag(j.nat)}${esc(j.name)}</b><small id="ri">${esc(P.replay ? 'Dojazd do progu' : P.sub || '')}</small></div>${P.info && !P.replay ? P.info() : ''}</div>`}
     ${P.wait && P.human && !G ? `<div class="big g">Zielone światło<small>${touch ? 'Dotknij, aby ruszyć. Drugi dotyk tuż przed progiem to odbicie.' : (S.btn === 'one' ? 'Kliknij, aby ruszyć. Drugi klik na progu to odbicie.' : 'Kliknij, aby ruszyć. Na progu wciśnij oba przyciski naraz.') + ` W locie mysz ${S.inv ? 'w dół' : 'w górę'} kładzie na narty.`}</small></div>` : ''}${P.replay ? '<div class="bug"><b>Nasze Skoki</b><span>Powtórka</span><em id="slo"' + (P.speed > .5 ? ' hidden' : '') + '>Zwolnione tempo</em></div>' : ''}${P.pause && P.human && !P.shown ? '<div class="big">Pauza<small>Kliknij „Graj” albo naciśnij P</small></div><div class="vp"><b>Głośność</b>' + volForm() + '</div>' : ''}
     ${G ? `<div class="tut"><b>${P.guide.t}</b><p>${P.wait ? (touch ? 'Dotknij' : 'Kliknij') + ', aby ruszyć z belki. ' : ''}${P.guide.d}</p></div>` : ''}
     ${G && s.phase === 'air' ? '<div class="gauge" id="ga"><div class="z" id="gz"></div><div class="m" id="gm"></div><b id="gt"></b></div>' : ''}
@@ -169,7 +172,7 @@
   }
   // o: opcje skoku; cfg: {human, sub, onEnd(result), done(), again}
   function startJump(h, cond, o, cfg) {
-    loadHill(h, cond); ui.innerHTML = ''; W.setJumper(o.j, o.j.bib); W.setLead(cfg.lead); W.A = W.hs = W.lift = null; W.pos.set(0, 0, 0); snd.on(); snd.quiet(.1); o.help = cfg.help != null ? cfg.help : cfg.human ? cfg.tut ? 2 : S.help : null; acc = 0; Object.assign(inp, { go: 0, tele: 0, both: 0, dx: 0, dy: 0 });
+    loadHill(h, cond); ui.innerHTML = ''; W.setJumper(o.j, cfg.ev ? o.j.bib : cfg.pos || o.j.bib, cfg.gold); W.setLead(cfg.lead); W.A = W.hs = W.lift = null; W.pos.set(0, 0, 0); snd.on(); snd.quiet(.1); o.help = cfg.help != null ? cfg.help : cfg.human ? cfg.tut ? 2 : S.help : null; acc = 0; Object.assign(inp, { go: 0, tele: 0, both: 0, dx: 0, dy: 0 });
     play = Object.assign({ o, h, s: new Jump(h, o), rec: [], n: 0, wait: true, wt: 0, speed: 1, vcam: 'tv', cam() { return this.replay && this.vcam === 'tv' ? this.dc || 'r1' : this.replay || !this.human ? this.vcam : null; }, end() { const r = this.s.result(); this.r = r; if (this.onEnd) this.onEnd(r, this); this.card = card(r, this); unlock(); drawHud(); } }, cfg); drawHud();
   }
   function stopReplay() { const P = play; P.replay = false; P.shown = true; P.pause = false; P.speed = 1; drawHud(); }
@@ -229,9 +232,9 @@
   const ico = k => `<svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="${IC[k]}" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   // wjazd na skocznię: plansza zasłania wczytywanie, potem kamera przelatuje nad obiektem. Przy konkursach zawsze, w treningu tylko przy zmianie skoczni
   let lastIn = S.hill, TOUR = null, ent = false; const TT = 9;
-  const enter = (h, c, next, always) => { if (ent) return; if (!always && lastIn === h.id) return next(); lastIn = h.id; ent = true; sting(h.city, () => { ent = false; loadHill(h, c); tourScr(h, next); }); };
+  const enter = (h, c, next, always) => { if (ent) return; if (!always && lastIn === h.id) return next(); lastIn = h.id; ent = true; sting(h.city, () => { ent = false; if (always) { if (spUsed) spKey = ''; sponsor(h); spUsed = true; } loadHill(h, c); tourScr(h, next); }); };
   function tourScr(h, next) {
-    attract = null; show('przelot', `<div class="prz"><div><div class="zn">${Znak(h)}</div><div class="in"><b>${h.city}</b><span>${h.name}, K-${h.K}, HS&nbsp;${h.HS}</span>${h.rec ? `<small>Rekord skoczni: ${nf(h.rec[0])} m, ${h.rec[1]}, ${h.rec[2]}</small>` : ''}</div></div><button class="btn" id="pskip">Pomiń</button></div>`); W.menuShift = null; W.card = null;
+    attract = null; show('przelot', `<div class="prz"><div><div class="zn">${Znak(h)}</div><div class="in"><b>${h.city}</b><span>${h.name}, K-${h.K}, HS&nbsp;${h.HS}</span>${h.rec ? `<small>Rekord skoczni: ${nf(h.rec[0])} m, ${h.rec[1]}, ${h.rec[2]}</small>` : ''}<em style="background:${W.plast.bg};color:${W.plast.ink}">Sponsor zawodów: <b>${W.plast.name}</b></em></div></div><button class="btn" id="pskip">Pomiń</button></div>`); W.menuShift = null; W.card = null;
     kom.tour(h, next === evScr ? EV : null); TOUR = { h, t: 0, end() { if (this.t < TT) kom.stop(); TOUR = null; next(); } }; on('#pskip', () => TOUR && TOUR.end());
   }
   function menu() {
@@ -277,7 +280,7 @@
   let TR = [];
   function train() {
     const h = hill(SU.hill), c = SU.cond, j = J(S.sel[0]), prof = SIM.condProf(c), gate = c.gate || SIM.juryGate(h, { mean: c.wind, gust: c.gust, prof }, Math.max(88, j.r), c.ice), o = { j, gate, refGate: build(h).baseGate, juryGate: gate, comp: c.comp, ice: c.ice, seed: Math.random() * 1e9 | 0, form: 0, wind: { mean: c.wind + (Math.random() - .5) * c.gust * .6, gust: c.gust * .7, cross: c.cross, prof } };
-    startJump(h, c, o, { human: true, sub: `Trening, ${h.city} HS ${h.HS}` + (TR.length ? `, najdalej ${nf(Math.max(...TR.map(r => r.dist)))} m` : ''), pos: TR.length + 1, lead: TR.length ? Math.max(...TR.map(r => r.dist)) : null, onEnd(r, P) { best(h, r, P); TR.push(r); }, done: trainScr, again: train, quit: trainScr });
+    startJump(h, c, o, { human: true, sub: `Trening, ${h.city} HS ${h.HS}` + (TR.length ? `, najdalej ${nf(Math.max(...TR.map(r => r.dist)))} m` : ''), pos: TR.length + 1, gold: 'own', lead: TR.length ? Math.max(...TR.map(r => r.dist)) : null, onEnd(r, P) { best(h, r, P); TR.push(r); }, done: trainScr, again: train, quit: trainScr });
   }
   function best(h, r, P) { if (r.fallen) return; const b = S.best[h.id] || 0; if (r.dist > b) { S.best[h.id] = r.dist; save(); P.extra = h.rec && r.dist > h.rec[0] ? 'Dalej niż prawdziwy rekord skoczni!' : b ? 'Twój nowy rekord na tej skoczni!' : ''; } }
   function trainScr() {
@@ -286,6 +289,11 @@
   }
 
   // ---------- konkurs ----------
+  // złoty plastron: lider klasyfikacji cyklu, a gdy jej jeszcze nie ma, lider tego konkursu po 1. serii
+  const isGold = (ev, j) => {
+    let id = null, m = 0; for (const k in ev.standings) if (ev.standings[k] > m) { m = ev.standings[k]; id = k; } if (id) return j.id === id;
+    const e = ev.done ? ev.final[0] : ev.stage === '2' ? ev.r1[0] : null; return !!e && (ev.type === 'team' ? e.js.includes(j) : e.j === j);
+  };
   let EV = null, coach = 0, oneOff = true, full = false;
   const jumpsTxt = e => e.jumps.map(r => nf(r.dist)).join(' / ');
   function evTable(ev, all) {
@@ -299,12 +307,12 @@
   function topScr(ev, next) {
     const h = ev.hill; loadHill(h, ev.cond); attract = null; const L = ev.order.slice(-10).map(j => { const e = ev.res[j.id]; return { j, pos: ev.r1.indexOf(e) + 1, d: e.jumps[0].dist, t: e.jumps[0].total }; }), lead = L[L.length - 1];
     show('top', `<div class="t10"><header><b>Nasze Skoki</b><span>Najlepsi po 1. serii<small>${h.city} HS ${h.HS}</small></span></header><ol>${[...L].reverse().map(q => `<li data-p="${q.pos}" class="${ev.isHuman(q.j) ? 'me' : ''}"><i>${q.pos}</i>${flag(q.j.nat)}<b>${esc(q.j.name)}</b><span class="hidem">${nf(q.d)} m</span><u>${nf(q.t)}</u></li>`).join('')}</ol><div class="tp"><div id="tpf"></div><div class="tpn" id="tpn"></div></div><button class="btn" id="tskip">Pomiń</button></div>`); W.menuShift = null;
-    kom.top10(); TOP = { L, i: -1, t: 9, lead, end: () => { TOP = null; kom.stop(); W.card = null; next(); } }; on('#tskip', () => TOP && TOP.end());
+    kom.top10(); TOP = { ev, L, i: -1, t: 9, lead, end: () => { TOP = null; kom.stop(); W.card = null; next(); } }; on('#tskip', () => TOP && TOP.end());
   }
   const TS = 2.1;
   function topTick(dt) {
-    const Q = TOP; Q.t += dt; if (Q.i < Q.L.length && Q.t > TS) {
-      Q.t = 0; Q.i++; const q = Q.L[Q.i], n = $('#tpn'); if (q) { W.setJumper(q.j, q.j.bib); const e = ui.querySelector(`[data-p="${q.pos}"]`), was = ui.querySelector('.t10 .now'); if (was) was.classList.remove('now'); e.classList.add('on', 'now'); n.innerHTML = `<i>${q.pos}</i><div><b>${flag(q.j.nat)}${esc(q.j.name)}</b><span>${nf(q.d)} m, ${nf(q.t)} pkt${q === Q.lead ? ', prowadzi' : `, strata ${nf(Q.lead.t - q.t)} pkt`}</span></div>`; } else { $('.t10').classList.add('all'); const e = ui.querySelector('.t10 .now'); if (e) e.classList.remove('now'); }
+    const Q = TOP, ev = Q.ev; Q.t += dt; if (Q.i < Q.L.length && Q.t > TS) {
+      Q.t = 0; Q.i++; const q = Q.L[Q.i], n = $('#tpn'); if (q) { W.setJumper(q.j, q.j.bib, isGold(ev, q.j)); const e = ui.querySelector(`[data-p="${q.pos}"]`), was = ui.querySelector('.t10 .now'); if (was) was.classList.remove('now'); e.classList.add('on', 'now'); n.innerHTML = `<i>${q.pos}</i><div><b>${flag(q.j.nat)}${esc(q.j.name)}</b><span>${nf(q.d)} m, ${nf(q.t)} pkt${q === Q.lead ? ', prowadzi' : `, strata ${nf(Q.lead.t - q.t)} pkt`}</span></div>`; } else { $('.t10').classList.add('all'); const e = ui.querySelector('.t10 .now'); if (e) e.classList.remove('now'); }
     }
     const b = $('#tpf').getBoundingClientRect(), k = Q.i >= Q.L.length ? 0 : clamp(Math.min(Q.t / .5, (TS - Q.t) / .22), 0, 1), n = $('#tpn'); n.style.opacity = k; n.style.transform = `translateX(${((1 - k) * 60).toFixed(1)}px)`;
     W.card = k > 0 && b.width > 10 ? { x: b.left, y: innerHeight - b.bottom, w: b.width, h: b.height, k, t: Q.t + .25, ch: Body.cheer(Q.L[Q.i].j, 'top') } : null; W.orbit(dt, null);
@@ -315,7 +323,7 @@
   const PER = 10, CT = [3.6, 3.6, 4.8]; // ile trwają ujęcia: trzecie, drugie i pierwsze miejsce
   function cerScr(ev, skip) {
     const h = ev.hill, team = ev.type === 'team', F = ev.final, n = Math.min(3, F.length); loadHill(h, ev.cond); attract = null; W.menuShift = null; W.card = null; snd.on();
-    W.podium(F.slice(0, n).map(e => ({ js: team ? e.js : [e.j], flag: xsvg(team ? e.nat : e.j.nat) })), Znak(h));
+    W.podium(F.slice(0, n).map(e => ({ js: team ? e.js : [e.j], gold: (team ? e.js : [e.j]).map(j => isGold(ev, j)), flag: xsvg(team ? e.nat : e.j.nat) })), Znak(h));
     show('cer', `<div class="cer"><header><div class="zn">${Znak(h)}</div><div><b>Nasze Skoki</b><span>${h.city} HS ${h.HS}</span></div></header><div class="cp" id="cp"></div><button class="btn" id="cskip">Pomiń</button></div>`); W.menuShift = null;
     CER = { ev, F, team, i: n, t: 0, T: 0, pg: -1, tab: false, next() { if (!this.tab) { this.i = 0; this.tab = true; this.pt = 0; tvTable(this); } else cerEnd(() => finEv(ev)); } }; if (skip) CER.next(); else { cerCard(CER); on('#cskip', () => CER && CER.next()); }
   }
@@ -365,7 +373,7 @@
   };
   function jumpEv(hu) {
     const ev = EV, o = Object.assign({}, ev.prep()); if (hu) o.gate = ev.gate - coach; const two = ev.stage === '2' || ev.type === 'team';
-    startJump(ev.hill, ev.cond, o, { ev, cond: ev.cond, human: hu, sub: `${ev.label()}, ${ev.idx + 1} z ${ev.order.length}`, lead: ev.toBeat(o), info: () => tvInfo(ev, o), relead: () => ev.toBeat(o), onEnd(r, P) { if (hu) best(ev.hill, r, P); ev.submit(r); coach = 0; if (two) P.sum = r.sum; const R = ev.ranking(); P.posNow = (ev.type === 'team' ? R.findIndex(t => t.js.includes(o.j)) : R.findIndex(e => e.j === o.j)) + 1; if (r.gateDown) P.extra = (P.extra || '') + ' Jury obniża belkę.'; }, done: evScr, quit: evScr });
+    startJump(ev.hill, ev.cond, o, { ev, gold: isGold(ev, o.j), cond: ev.cond, human: hu, sub: `${ev.label()}, ${ev.idx + 1} z ${ev.order.length}`, lead: ev.toBeat(o), info: () => tvInfo(ev, o), relead: () => ev.toBeat(o), onEnd(r, P) { if (hu) best(ev.hill, r, P); ev.submit(r); coach = 0; if (two) P.sum = r.sum; const R = ev.ranking(); P.posNow = (ev.type === 'team' ? R.findIndex(t => t.js.includes(o.j)) : R.findIndex(e => e.j === o.j)) + 1; if (r.gateDown) P.extra = (P.extra || '') + ' Jury obniża belkę.'; }, done: evScr, quit: evScr });
   }
 
   // ---------- turnieje ----------
@@ -416,7 +424,7 @@
   }
   function jumpers() {
     show('jumpers', `<section class="panel nar">${head('Skoczkowie')}<div class="body"><div class="sec"><h3>Twoi zawodnicy</h3>${S.custom.length ? `<div class="cal">${S.custom.map((j, i) => `<div style="grid-template-columns:30px minmax(0,1fr) auto">${flag(j.nat)}<b>${esc(j.name)}</b><button class="btn s" data-e="${i}">Edytuj</button></div>`).join('')}</div>` : '<p class="sub">Nie masz jeszcze własnego skoczka. Nowy zawodnik wystartuje w każdym konkursie obok prawdziwych.</p>'}</div><div class="sec"><h3>Wszyscy (${JUMPERS.length})</h3><div class="jl">${JUMPERS.map(j => `<div class="row" style="min-height:40px;border-bottom:1px solid var(--line);flex-wrap:nowrap">${flag(j.nat)}<b class="gr" style="font-weight:600">${esc(j.name)}</b><span class="sub">forma ${j.r}</span><button class="btn s" data-st="${j.id}" aria-label="Styl: ${esc(j.name)}">Styl i cieszynki</button></div>`).join('')}</div><p class="sub">Forma oszacowana na podstawie wyników sezonu 2026/27.</p></div></div><div class="foot"><button class="btn p" id="new">Nowy skoczek</button></div></section>`);
-    on('.back', menu); on('#new', () => creator({ first: '', ini: '', nat: 'POL', r: 80, fly: 0, land: 75, suit: '#f2f2f2', suit2: '#dc143c', helmet: '#d8202f', skis: '#f6c500', goggles: '#f08a24', gloves: '#15171b', bibCol: '#ffd400', skin: '#e8b896', brand: 'falkner', st: Object.assign({}, STYLE) }, -1)); on('[data-st]', e => styleScr(J(e.dataset.st))); on('[data-e]', e => creator(JSON.parse(JSON.stringify(S.custom[+e.dataset.e])), +e.dataset.e));
+    on('.back', menu); on('#new', () => creator({ first: '', ini: '', nat: 'POL', r: 80, fly: 0, land: 75, suit: '#f2f2f2', suit2: '#dc143c', helmet: '#d8202f', skis: '#f6c500', goggles: '#f08a24', gloves: '#15171b', bibCol: '#2a6fdb', skin: '#e8b896', brand: 'falkner', st: Object.assign({}, STYLE) }, -1)); on('[data-st]', e => styleScr(J(e.dataset.st))); on('[data-e]', e => creator(JSON.parse(JSON.stringify(S.custom[+e.dataset.e])), +e.dataset.e));
   }
   // ---------- styl i marka nart ----------
   const SF = [['v', 'Rozwarcie nart', 0, 24, 1, '°'], ['gap', 'Rozstaw nóg', 0, 14, 1, '°'], ['edge', 'Krawędziowanie', 0, 20, 1, '°'], ['pitch', 'Dzioby nart', -5, 7, 1, '°'], ['arms', 'Ręce od ciała', 0, 1, .05, ''], ['hip', 'Biodra', -1, 1, .1, '']];
@@ -431,13 +439,13 @@
   }
   const styleFx = j => { const s = new Jump(W.h, { j, gate: 10, wind: { mean: 0, gust: 0, cross: 0 }, seed: 1 }), p = x => (x > 0 ? '+' : '') + nf(x * 100, 1) + '%'; const e = $('#se'); if (e) e.textContent = `Nośność ${p(s.stL - 1)}, opór ${p(s.stD - 1)}, stabilność ${p(s.stS - 1)}. Wpływ na odległość jest mały, liczy się głównie prowadzenie.`; };
   function styleBind(j, redraw) {
-    const up = () => { styleFx(j); clearTimeout(creator.t); creator.t = setTimeout(() => { if (view === 'maker') W.setJumper(j, 7); }, 50); }, lot = () => { pose = 'lot'; ui.querySelectorAll('[data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === 'lot')); };
+    const up = () => { styleFx(j); clearTimeout(creator.t); creator.t = setTimeout(() => { if (view === 'maker') W.setJumper(j, 7, 'own'); }, 50); }, lot = () => { pose = 'lot'; ui.querySelectorAll('[data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === 'lot')); };
     on('[data-b]', e => { j.brand = e.dataset.b; ui.querySelectorAll('[data-b]').forEach(b => b.classList.toggle('on', b === e)); up(); });
     on('[data-ps]', e => { j.st = Object.assign({}, PS[+e.dataset.ps][1]); SF.forEach(f => { const i = $('#s-' + f[0]); i.value = j.st[f[0]]; i.nextElementSibling.textContent = sTxt(f[0], j.st[f[0]]); }); lot(); up(); });
     ui.querySelectorAll('[data-sf]').forEach(e => e.oninput = () => { j.st = Object.assign({}, j.st, { [e.dataset.sf]: +e.value }); e.nextElementSibling.textContent = sTxt(e.dataset.sf, +e.value); lot(); up(); }); styleFx(j);
   }
   function styleScr(j0) {
-    const j = Object.assign({}, j0, { st: Object.assign({}, j0.st) }), y = $('.body') ? $('.body').scrollTop : 0, back = () => { jumpers(); $('.body').scrollTop = y; }; pose = 'lot'; W.setJumper(j, 7);
+    const j = Object.assign({}, j0, { st: Object.assign({}, j0.st) }), y = $('.body') ? $('.body').scrollTop : 0, back = () => { jumpers(); $('.body').scrollTop = y; }; pose = 'lot'; W.setJumper(j, 7, 'own');
     show('maker', `<section class="panel nar low">${head(esc(j.name))}<div class="body"><div class="seg">${['najazd', 'lot', 'telemark'].map(p => `<button data-p="${p}" class="${p === pose ? 'on' : ''}">${p[0].toUpperCase() + p.slice(1)}</button>`).join('')}</div>${cheerHtml(j)}${styleHtml(j)}</div><div class="foot"><button class="btn p" id="sv">Zapisz</button><button class="btn" id="rs">Przywróć</button></div></section>`);
     styleBind(j); cheerBind(j); on('.back', back); on('[data-p]', e => { pose = e.dataset.p; ui.querySelectorAll('[data-p]').forEach(b => b.classList.toggle('on', b === e)); });
     on('#sv', () => { j0.st = j.st; j0.brand = j.brand; j0.ch = j.ch; S.styles[j.id] = { st: j.st, brand: j.brand, ch: j.ch }; save(); back(); toast('Zapisano styl: ' + j.name); });
@@ -445,12 +453,12 @@
   }
   function creator(j, idx) {
     const cost = () => (j.r - 60) + j.fly * 2 + (j.land - 50) * .3, MAX = 42;
-    const cs = [['suit', 'Kombinezon'], ['suit2', 'Wstawki'], ['helmet', 'Kask'], ['goggles', 'Gogle'], ['skis', 'Narty'], ['gloves', 'Rękawice'], ['bibCol', 'Plastron'], ['skin', 'Cera']], at = [['r', 'Forma (odbicie i lot)', 60, 98], ['fly', 'Talent do lotów', 0, 6], ['land', 'Lądowanie', 50, 100]];
-    W.setJumper(j, 7); if (pose.ch) pose = 'lot';
+    const cs = [['suit', 'Kombinezon'], ['suit2', 'Wstawki'], ['helmet', 'Kask'], ['goggles', 'Gogle'], ['skis', 'Narty'], ['gloves', 'Rękawice'], ['bibCol', 'Plastron na treningu'], ['skin', 'Cera']], at = [['r', 'Forma (odbicie i lot)', 60, 98], ['fly', 'Talent do lotów', 0, 6], ['land', 'Lądowanie', 50, 100]];
+    W.setJumper(j, 7, 'own'); if (pose.ch) pose = 'lot';
     show('maker', `<section class="panel nar low">${head(idx < 0 ? 'Nowy skoczek' : 'Edytuj skoczka')}<div class="body"><div class="row"><div class="gr"><label for="fn">Imię</label><input type="text" id="fn" maxlength="22" value="${esc(j.first)}" placeholder="Mateusz"></div><div style="width:92px"><label for="li">Nazwisko</label><input type="text" id="li" maxlength="1" value="${esc(j.ini)}" placeholder="S"></div></div><div><label for="nt">Kraj</label><select id="nt">${Object.entries(NATIONS).sort((a, b) => a[1][0].localeCompare(b[1][0], 'pl')).map(([k, n]) => `<option value="${k}" ${k === j.nat ? 'selected' : ''}>${n[0]}</option>`).join('')}</select></div><div class="seg">${['najazd', 'lot', 'telemark'].map(p => `<button data-p="${p}" class="${p === pose ? 'on' : ''}">${p[0].toUpperCase() + p.slice(1)}</button>`).join('')}</div><div class="cols">${cs.map(c => `<label><input type="color" id="c-${c[0]}" data-c="${c[0]}" value="${j[c[0]]}">${c[1]}</label>`).join('')}</div>${cheerHtml(j)}${styleHtml(j)}<div class="sec"><div class="row"><h3 class="gr">Umiejętności</h3><b id="pts"></b></div>${at.map(a => `<div class="fld"><label for="a-${a[0]}">${a[1]}</label><input type="range" id="a-${a[0]}" data-a2="${a[0]}" min="${a[2]}" max="${a[3]}" value="${j[a[0]]}"><output>${j[a[0]]}</output></div>`).join('')}<p class="sub">Pula punktów trzyma zawodnika w ryzach: sama maksymalna forma zjada prawie całą.</p></div></div><div class="foot"><button class="btn p" id="sv">Zapisz</button>${idx >= 0 ? '<button class="btn" id="del">Usuń</button>' : ''}</div></section>`);
     const pt = () => { const l = Math.floor(MAX - cost()); $('#pts').textContent = 'Zostało ' + l + ' pkt'; }; pt(); styleBind(j); cheerBind(j);
     on('.back', jumpers); $('#fn').oninput = e => { j.first = e.target.value; }; $('#li').oninput = e => { j.ini = e.target.value.toUpperCase(); }; $('#nt').onchange = e => { j.nat = e.target.value; }; on('[data-p]', e => { pose = e.dataset.p; ui.querySelectorAll('[data-p]').forEach(b => b.classList.toggle('on', b === e)); });
-    ui.querySelectorAll('[data-c]').forEach(e => e.oninput = () => { j[e.dataset.c] = e.value; clearTimeout(creator.t); creator.t = setTimeout(() => { if (view === 'maker') W.setJumper(j, 7); }, 60); });
+    ui.querySelectorAll('[data-c]').forEach(e => e.oninput = () => { j[e.dataset.c] = e.value; clearTimeout(creator.t); creator.t = setTimeout(() => { if (view === 'maker') W.setJumper(j, 7, 'own'); }, 60); });
     ui.querySelectorAll('[data-a2]').forEach(e => e.oninput = () => { const k = e.dataset.a2, old = j[k]; j[k] = +e.value; while (cost() > MAX && j[k] > old) j[k]--; if (cost() > MAX) j[k] = old; e.value = j[k]; e.nextElementSibling.textContent = j[k]; pt(); });
     on('#sv', () => { const f = j.first.trim(), i = (j.ini || '').trim(); if (!f || !i) { toast('Wpisz imię i pierwszą literę nazwiska.'); return (f ? $('#li') : $('#fn')).focus(); } j.first = f; j.name = f + ' ' + i + '.'; j.own = 1; j.wc = 0; if (idx < 0) { j.id = 'c' + Date.now(); S.custom.push(j); S.sel = [j.id]; } else S.custom[idx] = j; save(); jumpers(); toast(j.name + ' gotowy do startu.'); });
     on('#del', () => ask('Usunąć skoczka?', esc(j.name) + ' zniknie też z trwającego cyklu.', 'Usuń', () => { S.custom.splice(idx, 1); S.sel = S.sel.filter(x => x !== j.id); if (!S.sel.length) S.sel = ['j13']; save(); jumpers(); }));

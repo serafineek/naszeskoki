@@ -63,24 +63,27 @@ window.Online = (() => {
     view = 'roll'; A.calm(); const h = A.hill(R.hill), L = A.HILLS.filter(x => x !== h).sort(() => Math.random() - .5), N = 16, q = rolls = { i: 0 }; A.HILLS.forEach(x => { new Image().src = `hills/${x.id}.jpg`; });
     A.show('online', `<div class="draw"><h2>${R.opt.hill ? 'Następna skocznia' : 'Losujemy skocznię'}</h2><div class="win"><img alt=""><b></b><span></span></div><p></p></div>`);
     const put = (x, end) => { const w = A.$('.draw .win'); w.querySelector('img').src = `hills/${x.id}.jpg`; w.querySelector('b').textContent = x.city; w.querySelector('span').textContent = hillTxt(x); w.classList.toggle('ok', !!end); };
-    const step = () => { if (rolls !== q) return; if (q.i < N && !R.opt.hill && at - Date.now() > 2600) { put(L[q.i % L.length]); A.snd.tone(330, .03, .12); q.t = setTimeout(step, 60 + 420 * Math.pow(q.i++ / N, 2.6)); } else { put(h, 1); A.snd.go(); A.$('.draw p').textContent = `Wiatr: średnio ${A.wtxt(R.cond.wind)}. Skaczemy wszyscy naraz.`; q.t = setTimeout(() => { if (rolls === q) A.loadHill(h, R.cond); }, 450); } }; step();
+    const step = () => { if (rolls !== q) return; if (q.i < N && !R.opt.hill && at - Date.now() > 2600) { put(L[q.i % L.length]); A.snd.tone(330, .03, .12); q.t = setTimeout(step, 60 + 420 * Math.pow(q.i++ / N, 2.6)); } else { put(h, 1); A.snd.go(); A.$('.draw p').textContent = `Wiatr: średnio ${A.wtxt(R.cond.wind)}. Skaczemy wszyscy naraz.`; q.t = setTimeout(() => { if (rolls === q) A.loadHill(h, R.cond, spon()); }, 450); } }; step();
   }
 
   // ---------- skok ----------
   const rank = r => R.P.filter(p => p.in && p.res[r - 1]).map(p => ({ p, t: p.res.slice(0, r).reduce((a, q) => a + (q ? q.t : 0), 0), d: p.res[r - 1].d })).sort((a, b) => b.t - a.t);
   const lead = () => { const l = rank(R.round).filter(x => x.p.id !== R.me)[0], f = R.round === 2 && me().res[0]; return `${f ? `<div><small>1. seria</small><b>${A.nf(f.d)} m</b><small>${A.nf(f.t)} pkt</small></div>` : ''}<div class="ld"><small>Prowadzi</small><b>${l ? A.nf(l.d) + ' m' : 'Nikt'}</b><small>${l ? A.esc(l.p.name) + ', ' + A.nf(l.t) + ' pkt' : 'Jeszcze nikt nie skoczył'}</small></div><div><small>Czas na skok</small><b data-left>${left()} s</b><small>${R.P.filter(p => p.in && p.res[R.round - 1]).length} z ${R.P.filter(p => p.in).length} po skoku</small></div>`; };
+  const spon = () => R.code + R.n; // ten sam sponsor u wszystkich w pokoju
+  // złoty plastron: lider klasyfikacji pokoju sprzed tego konkursu, a w pierwszym konkursie lider po 1. serii
+  const gold = id => { const was = p => (p.pts || 0) - (R.phase === 'final' ? p.gain || 0 : 0), g = R.P.filter(p => was(p) > 0).sort((a, b) => was(b) - was(a))[0] || (R.round === 2 && rank(1)[0] || {}).p; return !!g && g.id === id; };
   function jump() {
-    view = 'jump'; if (A.play) A.endPlay(); const h = A.hill(R.hill), k = R.k, rd = R.round, bib = me().bib, o = Object.assign({}, R.o, { j: Object.assign({}, R.look, { bib, ch: Object.fromEntries(Body.SLOTS.map(q => [q[0], Body.cheer(A.J(A.S.sel[0]), q[0])])) }) }), send1 = m => send(Object.assign({ t: 'res', k }, m));
-    A.startJump(h, R.cond, o, { human: true, help: R.opt.help, pos: bib, sub: `Online, ${rd === 1 ? '1. seria' : 'seria finałowa'}`, info: () => `<div class="tv" id="oinf">${lead()}</div>`, onEnd(r, P) { A.best(h, r, P); send1({ gate: P.o.gate, rec: SIM.pack(P.rec) }); }, done: () => { if (R) table(); }, quit: () => { send1({}); if (R) table(); } });
+    view = 'jump'; if (A.play) A.endPlay(); const h = A.hill(R.hill), k = R.k, rd = R.round, bib = me().bib; A.loadHill(h, R.cond, spon()); const o = Object.assign({}, R.o, { j: Object.assign({}, R.look, { bib, ch: Object.fromEntries(Body.SLOTS.map(q => [q[0], Body.cheer(A.J(A.S.sel[0]), q[0])])) }) }), send1 = m => send(Object.assign({ t: 'res', k }, m));
+    A.startJump(h, R.cond, o, { human: true, help: R.opt.help, pos: bib, gold: gold(R.me), sub: `Online, ${rd === 1 ? '1. seria' : 'seria finałowa'}`, info: () => `<div class="tv" id="oinf">${lead()}</div>`, onEnd(r, P) { A.best(h, r, P); send1({ gate: P.o.gate, rec: SIM.pack(P.rec) }); }, done: () => { if (R) table(); }, quit: () => { send1({}); if (R) table(); } });
   }
   function replay(d) {
     if (!R || view !== 'table' || A.play) return; const h = A.hill(R.hill), bot = d.bot && A.JUMPERS.find(j => j.id === d.bot), o = Object.assign({}, d.o, { j: bot ? Object.assign({}, bot, { bib: d.bib }) : Object.assign({}, d.j, { bib: d.bib }) }); if (!bot) o.help = d.help; const k = key;
-    Records.watch({ h, cond: R.cond, o, rec: d.rec, bot: !!bot, help: d.help, pos: d.bib }, () => key === k && R, () => { view = 'jump'; }, () => { if (R) table(); });
+    Records.watch({ h, cond: R.cond, o, rec: d.rec, bot: !!bot, help: d.help, pos: d.bib, gold: gold(d.id) }, () => key === k && R, () => { view = 'jump'; }, () => { if (R) table(); });
   }
 
   // ---------- tabela ----------
   function table() {
-    view = 'table'; const h = A.hill(R.hill), f = R.phase, y = A.$('.body') && A.$('.body').scrollTop, r = R.round; A.calm(); A.loadHill(h, R.cond);
+    view = 'table'; const h = A.hill(R.hill), f = R.phase, y = A.$('.body') && A.$('.body').scrollTop, r = R.round; A.calm(); A.loadHill(h, R.cond, spon());
     const L = R.P.filter(p => p.in).sort((a, b) => b.total - a.total || !!b.res[r - 1] - !!a.res[r - 1]), wait = f === 'jump', cell = (p, i) => { const q = p.res[i]; return q ? q.x ? 'brak' : `${A.nf(q.d)}${q.f ? ' <small>upadek</small>' : ''}${q.k ? ` <small class="rk">${q.k === 1 ? 'rekord' : q.k + '. w rekordach'}</small>` : ''}` : i < r && wait ? '<small>skacze…</small>' : ''; };
     const see = p => { const q = p.res[r - 1] && !p.res[r - 1].x ? r : p.res[0] && !p.res[0].x ? 1 : 0; return q ? `<button class="btn s" data-w="${p.id}" data-r="${q}">Zobacz</button>` : ''; }, next = R.P.filter(p => !p.in && !p.bot);
     const pod = f === 'final' && L.length > 1 ? `<div class="pod">${[1, 0, 2].map(i => L[i] && L[i].total ? `<div>${A.flag(L[i].nat)}<big>${i + 1}</big>${A.esc(L[i].name)}<br>${A.nf(L[i].total)}</div>` : '<span></span>').join('')}</div>` : '', gen = R.P.filter(p => p.pts).sort((a, b) => b.pts - a.pts);

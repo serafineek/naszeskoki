@@ -53,7 +53,7 @@ window.Records = (() => {
   // w: {h, cond, o, rec, bot, help, pos}; still sprawdza po planszy, czy nadal jesteśmy na tym ekranie
   function watch(w, still, begin, done) {
     const q = SIM.play(w.h, w.o, w.rec); if (!q) return false;
-    A.sting(A.esc(w.o.j.name), () => { if (!still() || A.play) return; begin(); A.startJump(w.h, w.cond, w.o, { human: false, help: w.bot ? null : w.help, pos: w.pos, sub: 'Powtórka', done, quit: done }); const P = A.play; P.rec = q.inputs; P.r = q.s.result(); P.card = A.card(P.r, P); A.startReplay(); }); return true;
+    A.sting(A.esc(w.o.j.name), () => { if (!still() || A.play) return; begin(); A.startJump(w.h, w.cond, w.o, { human: false, help: w.bot ? null : w.help, pos: w.pos, gold: w.gold, sub: 'Powtórka', done, quit: done }); const P = A.play; P.rec = q.inputs; P.r = q.s.result(); P.card = A.card(P.r, P); A.startReplay(); }); return true;
   }
   async function see(id, pid) {
     if (busy) return; busy = true; const v = await call(`rekordy/skok?h=${id}&p=${pid}`); busy = false; if (v.err) return say(v); if (view !== 'hill' || cur !== id) return; const h = A.hill(id), pos = D.hills[id].findIndex(r => r.id === pid) + 1;

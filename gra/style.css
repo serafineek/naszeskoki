@@ -164,8 +164,8 @@ td small.hidem{font:500 14px var(--b);color:var(--sub);margin-left:6px}
 /* przelot nad skocznią */
 .prz{position:absolute;inset:0;pointer-events:none!important;font-family:var(--c);background:linear-gradient(0deg,#14141477,#14141400 32%)}.prz .btn{pointer-events:auto;position:absolute;right:24px;top:22px}
 .prz>div{position:absolute;left:clamp(14px,calc(3.4vw/var(--z,1)),58px);bottom:clamp(22px,calc(7vh/var(--z,1)),66px);display:flex;align-items:center;animation:tvIn .6s .9s cubic-bezier(.2,.9,.2,1) both}.prz .zn{width:172px;flex:none;z-index:1}.prz .znak{display:block;width:100%}
-.prz .in{margin-left:-26px}.prz .in b,.prz .in span,.prz .in small{display:block;padding:9px 26px 9px 44px}.prz .in b{background:var(--red);color:#fff;font:italic 800 50px/1 var(--c)}.prz .in span{background:#fff;font:700 26px/1.1 var(--c)}.prz .in small{background:var(--ink);color:#fff;font:500 17px/1.2 var(--b)}
-@media(max-width:720px){.prz .zn{width:104px}.prz .in b{font-size:31px;padding:7px 14px 7px 36px}.prz .in span{font-size:18px;padding:6px 14px 6px 36px}.prz .in small{font-size:13.5px;padding:6px 14px 6px 36px}}
+.prz .in{margin-left:-26px}.prz .in b,.prz .in span,.prz .in small{display:block;padding:9px 26px 9px 44px}.prz .in b{background:var(--red);color:#fff;font:italic 800 50px/1 var(--c)}.prz .in span{background:#fff;font:700 26px/1.1 var(--c)}.prz .in em{display:block;padding:9px 26px 9px 44px;font:500 17px/1.2 var(--b)}.prz .in em b{display:inline;padding:0;background:none;color:inherit;font:italic 800 21px/1 var(--c);letter-spacing:.02em}.prz .in small{background:var(--ink);color:#fff;font:500 17px/1.2 var(--b)}
+@media(max-width:720px){.prz .zn{width:104px}.prz .in b{font-size:31px;padding:7px 14px 7px 36px}.prz .in span{font-size:18px;padding:6px 14px 6px 36px}.prz .in small,.prz .in em{font-size:13.5px;padding:6px 14px 6px 36px}.prz .in em b{font-size:17px}}
 
 /* ceremonia i wyniki jak w telewizji */
 .chg button{font-size:16px;min-height:40px;padding:6px 12px}

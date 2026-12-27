@@ -22,7 +22,7 @@
 <script>
 (function () { // najpierw animacja na ekranie, dopiero potem cięższe pliki gry
   var sent = false; Intro.show();
-  function load() { if (sent) return; sent = true; ['three.min', 'venues', 'sim', 'comp', 'models', 'jumper-data', 'body', 'world', 'sounds', 'sound', 'rekordy', 'online', 'komentator', 'ui'].forEach(function (n, i, all) { var s = document.createElement('script'); s.src = n + '.js'; s.async = false; s.onload = function () { Intro.step((i + 1) / all.length); }; document.body.appendChild(s); }); }
+  function load() { if (sent) return; sent = true; ['three.min', 'venues', 'sim', 'comp', 'models', 'jumper-data', 'plastron', 'body', 'gory', 'world', 'sounds', 'sound', 'rekordy', 'online', 'komentator', 'ui'].forEach(function (n, i, all) { var s = document.createElement('script'); s.src = n + '.js'; s.async = false; s.onload = function () { Intro.step((i + 1) / all.length); }; document.body.appendChild(s); }); }
   requestAnimationFrame(function () { requestAnimationFrame(load); }); setTimeout(load, 300);
 })();
 </script>
