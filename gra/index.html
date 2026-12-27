@@ -17,19 +17,14 @@
 <div id="hud" hidden></div>
 <main id="ui"><div class="load"><h1>Nasze Skoki</h1><p id="loadmsg">Ubijam zeskok…</p></div></main>
 <div id="toast" role="status"></div>
-<script src="three.min.js"></script>
 <script src="data.js"></script>
-<script src="venues.js"></script>
-<script src="sim.js"></script>
-<script src="comp.js"></script>
-<script src="models.js"></script>
-<script src="jumper-data.js"></script>
-<script src="body.js"></script>
-<script src="world.js"></script>
-<script src="sounds.js"></script>
-<script src="sound.js"></script>
-<script src="rekordy.js"></script>
-<script src="online.js"></script>
-<script src="ui.js"></script>
+<script src="znaki.js"></script>
+<script>
+(function () { // najpierw animacja na ekranie, dopiero potem cięższe pliki gry
+  var sent = false; Intro.show();
+  function load() { if (sent) return; sent = true; ['three.min', 'venues', 'sim', 'comp', 'models', 'jumper-data', 'body', 'world', 'sounds', 'sound', 'rekordy', 'online', 'komentator', 'ui'].forEach(function (n, i, all) { var s = document.createElement('script'); s.src = n + '.js'; s.async = false; s.onload = function () { Intro.step((i + 1) / all.length); }; document.body.appendChild(s); }); }
+  requestAnimationFrame(function () { requestAnimationFrame(load); }); setTimeout(load, 300);
+})();
+</script>
 </body>
 </html>

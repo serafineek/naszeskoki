@@ -30,7 +30,7 @@
     setupTeams() {
       const nat = {}; [...this.pool].sort((a, b) => (this.humans.includes(b.id) ? 999 : b.r) - (this.humans.includes(a.id) ? 999 : a.r)).forEach(j => (nat[j.nat] = nat[j.nat] || []).push(j));
       this.teams = Object.keys(nat).filter(n => nat[n].length >= 4).map(n => ({ nat: n, js: nat[n].slice(0, 4).sort((a, b) => a.r - b.r), total: 0, js2: [] })).sort((a, b) => b.js.reduce((s, j) => s + j.r, 0) - a.js.reduce((s, j) => s + j.r, 0)).slice(0, 12);
-      this.list = this.teams.flatMap(t => t.js);
+      this.list = this.teams.flatMap(t => t.js); this.list.forEach((j, i) => { j.bib = i + 1; });
     }
     label(s) { s = s || this.stage; return s === 'Q' ? 'Kwalifikacje' : s === '1' ? (this.type === 'ko' ? 'Seria KO' : 'Seria 1') : 'Seria finałowa'; }
     begin(stage, list) {

@@ -52,7 +52,7 @@
       if (x > this.xe + 60) y -= Math.min(26, (x - this.xe - 60) * .1) * (sc.valley ? 0 : 1) * clamp(1.5 - o / 200, .2, 1); return y;
     }
 
-    load(h, cond) { TX = this.low ? 1 : 2;
+    load(h, cond) { this.podEnd(); TX = this.low ? 1 : 2;
       this.h = h; this.cond = cond || {}; const p = this.p = build(h), L = this.L = LIGHT[cond.light] || LIGHT.dzien, S = this.scene, sc = h.sc;
       if (this.g) { S.remove(this.g); this.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.userData.keep) return; if (m.map) m.map.dispose(); m.dispose(); }); }); }
       const g = this.g = new THREE.Group(); S.add(g); const R = rng(h.city.length * 991 + h.K);
@@ -248,9 +248,10 @@
     }
 
     // ---------- skoczek ----------
+    static kit(j, bib) { return { suit: j.suit, suit2: j.suit2, helmet: j.helmet, goggles: j.goggles || '#f08a24', gloves: j.gloves || '#15171b', boots: '#f2f2f2', skis: j.skis, bib: j.bibCol || '#ffd400', skin: j.skin || '#e8b896', number: bib || j.bib || 1, brand: DATA.brand(j.brand) }; }
     setJumper(j, bib) {
       if (this.rig) { this.scene.remove(this.rig); const K = new Set(); this.rig.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.skeleton) K.add(o.skeleton); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); K.forEach(k => k.dispose()); }
-      const o = { suit: j.suit, suit2: j.suit2, helmet: j.helmet, goggles: j.goggles || '#f08a24', gloves: j.gloves || '#15171b', boots: '#f2f2f2', skis: j.skis, bib: j.bibCol || '#ffd400', skin: j.skin || '#e8b896', number: bib || j.bib || 1, brand: DATA.brand(j.brand) }; this.st = j.st; this.flex = o.brand.flex;
+      const o = World.kit(j, bib); this.st = j.st; this.runCh = Body.cheer(j, 'run'); this.flex = o.brand.flex;
       this.rig = M().createJumper ? M().createJumper(o) : this.dummy(o); this.J = this.rig.userData.joints; this.rig.traverse(m => { if (m.isMesh) m.castShadow = true; }); this.scene.add(this.rig); this.body = null;
     }
     dummy(o) { // zastępcza sylwetka
@@ -258,7 +259,7 @@
       for (const [s, z] of [['L', -1], ['R', 1]]) { add('shoulder' + s, J.torso, 0, .48, z * .2); b(J['shoulder' + s], .1, .28, .1, o.suit2, -.14); add('elbow' + s, J['shoulder' + s], 0, -.28, 0); b(J['elbow' + s], .09, .28, .09, o.suit, -.14); add('thigh' + s, g, 0, 0, z * .1); b(J['thigh' + s], .15, .45, .15, o.suit, -.22); add('knee' + s, J['thigh' + s], 0, -.45, 0); b(J['knee' + s], .12, .45, .12, o.suit2, -.22); add('ankle' + s, J['knee' + s], 0, -.45, 0); add('ski' + s, J['ankle' + s], 0, -.1, 0); const k = new THREE.Mesh(new THREE.BoxGeometry(2.45, .03, .105), mat(o.skis)); k.position.x = .17; J['ski' + s].add(k); } g.userData.joints = J; return g;
     }
     draw(s, dt) {
-      if (!this.rig) return; const J = this.J, g = this.rig; if (!this.body || this.body.p !== this.p) this.body = new Body(this.p, this.st, this.flex);
+      if (!this.rig) return; const J = this.J, g = this.rig; if (!this.body || this.body.p !== this.p) { this.body = new Body(this.p, this.st, this.flex); this.body.ch = { id: this.runCh, min: this.h.K * .92 }; }
       let A = s.ang; if (s.phase === 'air') { const gr = -this.p.ground(s.x).b, k = clamp(s.air / .6, 0, 1), H = Math.max(0, s.y - this.p.ground(s.x).y), fl = Math.min(s.ang * .5 + .32 - (clamp(s.lean, 0, 1.1) - .6) * .35 + (s.ank || 0) * .45, gr + Math.asin(clamp(H / 1.2, 0, 1)) + .02); A = lerp(-this.h.al * SIM.RAD, fl, k * k * (3 - 2 * k)); /* dzioby nart w górze, narta ok. 30-35 stopni do kierunku lotu */ if (s.landT >= 0) A = lerp(A, gr, clamp(s.landT / .5, 0, 1)); if (s.flip) A -= s.flip; } else if (this.A != null && Math.abs(this.A - A) > Math.PI) this.A -= Math.round((this.A - A) / 6.283) * 6.283;
       this.A = this.A == null || !dt ? A : lerp(this.A, A, Math.min(1, dt * 16)); A = this.A; this.body.idle = this.idle || 0; this.idle = 0; const q = this.body.update(s, A), c = Math.cos(A), n = Math.sin(A), z = s.side; g.position.set(s.x + c * q.hx - n * q.hy, s.y + n * q.hx + c * q.hy + (s.phase === 'run' ? .05 : s.phase === 'air' && s.air > 1 ? .05 * clamp(1 - (s.y - this.p.ground(s.x).y) / 1.6, 0, 1) : 0), z);
       const roll = s.phase === 'run' ? clamp(s.bal, -1.3, 1.3) * (s.fallen ? 1.1 : .55) : (s.roll || 0) * .8; g.rotation.set(0, 0, A); 
@@ -329,14 +330,72 @@
       if (this.kt != null) { this.kt += dt || 0; const K = this.kt, a = (.4 + .6 * this.kq) * (mode === 'tv' ? .5 : 1); if (K > .8) this.kt = null; else { const dn = -Math.sin(Math.min(1, K / .13) * Math.PI) * .16, sp = K > .11 ? Math.exp(-(K - .11) * 6) * Math.sin((K - .11) * 21) * .20 : 0; this.cam.position.y += (dn + sp) * a; this.look.y += (dn * .6 + sp * .4) * a; this.cam.fov *= 1 - .07 * a * Math.sin(Math.min(1, K / .5) * Math.PI); this.cam.updateProjectionMatrix(); } }
       this.cam.lookAt(this.look);
     }
+    orbitCam() { const a = this.t * .05, f = this.p.fly ? 1.55 : 1, P = this.port, x = this.xk * 1.02 + Math.sin(a) * 18 * f, z = -(80 + Math.sin(a * .7) * 8) * f; return { fov: P ? 62 : 44, p: [x, Math.max(this.flatY + 62 * f, this.ground(x, z) + 9), z], l: [P ? this.xk * .3 : -this.xk * .02, this.flatY * (P ? .3 : .05), 10 * f] }; }
+    // przelot przed zawodami: od szczytu rozbiegu, obok progu i zeskoku, aż do ujęcia, z którego startuje menu konkursu. k: 0..1
+    tour(dt, k) {
+      const f = this.p.fly ? 1.55 : 1, C = this.cam, g = (x, z) => this.ground(x, z), xs = this.xs, xk = this.xk, F = this.flatY, L = this.line.bind(this), I = x => this.inY(x); this.t += dt; const o = this.orbitCam();
+      if (this.trK !== this.h.id + this.port) { this.trK = this.h.id + this.port; const hi = (x, y, z) => new V3(x, Math.max(y, g(x, z) + (Math.abs(z) > this.halfW(x) + 5 ? 27 : 5)), z);
+        this.trP = [hi(xs - 20, I(xs) + 15, -11), hi(xs * .62, I(xs * .62) + 11, -9), hi(xs * .2, I(xs * .2) + 11, -13), hi(xk * .22, L(xk * .22) + 20, -27 * f), hi(xk * .66, L(xk * .66) + 27, -46 * f), hi(xk * 1.02, F + 44 * f, -66 * f)];
+        const d = new V3(xk * .42, L(xk * .42), 0).sub(this.trP[0]); this.trD = [Math.atan2(d.z, d.x), Math.atan2(d.y, Math.hypot(d.x, d.z))]; }
+      const e = k * k * (3 - 2 * k) * .55 + k * .45,
+        p = new THREE.CatmullRomCurve3([...this.trP, new V3(...o.p)], false, 'centripetal').getPoint(clamp(e, 0, 1));
+      // kamera obraca się jednym spokojnym ruchem: najpierw patrzy w dół, potem przez zeskok w stronę progu
+      const d = new V3(...o.l).sub(new V3(...o.p)), s = clamp((k - .16) / .8, 0, 1), q = s * s * (3 - 2 * s); let y1 = Math.atan2(d.z, d.x); if (y1 < this.trD[0]) y1 += Math.PI * 2;
+      const yaw = lerp(this.trD[0], y1, q), pit = lerp(this.trD[1], Math.atan2(d.y, Math.hypot(d.x, d.z)), q) - .22 * Math.sin(Math.PI * q);
+      p.y = Math.max(p.y, g(p.x, p.z) + 4); C.clearViewOffset(); C.fov = lerp(this.port ? 66 : 50, o.fov, e); C.position.copy(p); C.lookAt(p.x + Math.cos(yaw) * Math.cos(pit), p.y + Math.sin(pit), p.z + Math.sin(yaw) * Math.cos(pit)); C.updateProjectionMatrix(); if (this.rig) this.rig.visible = false; this.blob.visible = false; this.tail(dt);
+    }
     orbit(dt, s) { // przelot nad skocznią w menu, w tle skaczą zawodnicy
-      this.t += dt; const a = this.t * .05, f = this.p.fly ? 1.55 : 1, P = this.port; this.cam.fov = P ? 62 : 44; const x = this.xk * 1.02 + Math.sin(a) * 18 * f, z = -(80 + Math.sin(a * .7) * 8) * f; this.cam.position.set(x, Math.max(this.flatY + 62 * f, this.ground(x, z) + 9), z); this.cam.lookAt(P ? this.xk * .3 : -this.xk * .02, this.flatY * (P ? .3 : .05), 10 * f);
+      this.t += dt; const o = this.orbitCam(); this.cam.fov = o.fov; this.cam.position.set(...o.p); this.cam.lookAt(...o.l);
       if (this.menuShift) this.shift(this.menuShift[0], this.menuShift[1]); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); this.rig.visible = this.blob.visible = !!s; if (s) this.draw(this.view(s), dt); this.tail(dt); if (this.card) this.hero(this.card);
     }
     // podgląd w kreatorze: skoczek zatrzymany w wybranej pozie, kamera krąży dookoła
     preview(dt, kind) {
+      if (kind && kind.ch) return this.pose(dt, kind);
       if (this.pvK !== kind + this.h.id) { this.pvK = kind + this.h.id; const J = this.pv = new SIM.Jump(this.h, { j: { r: 90, fly: 0, land: 90 }, gate: this.p.baseGate, wind: { mean: 0, gust: 0, cross: 0 }, seed: 3, perfect: true }); const ok = () => kind === 'lot' ? J.air > 1.9 : kind === 'telemark' ? J.runT > .55 : J.u < J.gateU - 14; while (!ok() && !J.done) J.step(SIM.DT, J.ai()); }
       this.t += dt; const s = this.pv; this.draw(s, 0); this.rig.visible = this.blob.visible = true; const a = this.t * .4 + 2.2, g = this.rig.position, R = this.port ? 7.2 : 4.2; this.cam.clearViewOffset(); this.cam.fov = 40; if (this.port) this.shift(0, .24); else this.shift(-.18, 0); this.cam.position.set(g.x + Math.cos(a) * R, g.y + 1.1, g.z + Math.sin(a) * R); this.cam.lookAt(g); this.cam.updateProjectionMatrix(); this.tail(dt);
+    }
+    // podgląd cieszynki: skoczek stoi na wybiegu przodem do kamery
+    pose(dt, k) {
+      if (this.pvC !== k.ch) { this.pvC = k.ch; this.pvT = 0; } this.pvT += dt; this.t += dt; const g = this.rig, x = this.xe - 34, y = this.p.ground(x).y, C = this.cam, P = this.port, a = .32 + .22 * Math.sin(this.t * .35), R = P ? 7.4 : 5.4, q = Body.hero(this.J, this.pvT, k.ch, true, 0);
+      g.visible = true; this.blob.visible = false; g.position.set(x, y + q.hy + q.up + .04, 0); g.rotation.set(0, q.turn, 0); C.clearViewOffset(); C.fov = 30; if (P) this.shift(0, .24); else this.shift(-.18, 0); C.position.set(x + Math.cos(a) * R, y + 1.5, Math.sin(a) * R); C.lookAt(x, y + 1.12, 0); C.updateProjectionMatrix(); this.tail(dt);
+    }
+    // ---------- podium ----------
+    // L: miejsca 1..3, każde {js: zawodnicy na stopniu, nat, flag: rysunek flagi SVG}; znak: SVG znaku skoczni
+    podium(L, znak) {
+      this.podEnd(); const p = this.p, x0 = this.xe - 34, y0 = p.ground(x0).y, team = L.some(q => q.js.length > 1), wd = team ? 3 : 1.25, G = new THREE.Group(), H = [.78, .52, .34], Z = [0, wd + .02, -wd - .02], COL = ['#d9a514', '#aeb7c2', '#b06a32'], men = [];
+      G.position.set(x0, y0, 0); this.scene.add(G); const img = (svg, w, h, f) => { const t = canvasTex(w, h, c => { c.fillStyle = f || '#fff'; c.fillRect(0, 0, w, h); }), im = new Image(); im.onload = () => { const c = t.image.getContext('2d'); c.drawImage(im, 0, 0, w, h); t.needsUpdate = true; }; im.src = 'data:image/svg+xml,' + encodeURIComponent(svg); return t; };
+      const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); G.add(b); return b; }, white = mat('#f4f6f9'), red = mat('#d8202f');
+      box(3.6, .5, wd * 3 + 1.4, white, .2, -.19, 0); box(3.45, .03, wd * 3 + 1.25, red, .2, .065, 0); // podest pod stopniami
+      L.forEach((q, i) => {
+        const h = H[i], fr = canvasTex(256 * (team ? 2 : 1), 160, (c, W, Hh) => { const g = c.createLinearGradient(0, 0, 0, Hh); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#dfe5ec'); c.fillStyle = g; c.fillRect(0, 0, W, Hh); c.fillStyle = COL[i]; c.fillRect(0, 0, W, 16); c.font = 'italic 900 118px Arial'; c.textAlign = 'center'; c.fillText(i + 1, W / 2, 128); });
+        const m = [mat('#fff', { map: fr }), white, white, white, white, white]; box(1.15, h, wd, m, -.2, h / 2 + .05, Z[i]); box(1.2, .05, wd + .02, mat(COL[i]), -.2, h + .06, Z[i]);
+        q.js.forEach((j, n) => {
+          const g = M().createJumper ? M().createJumper(World.kit(j, j.bib)) : this.dummy(World.kit(j, j.bib)), J = g.userData.joints, z = Z[i] + (q.js.length > 1 ? (n - (q.js.length - 1) / 2) * .72 : 0), y = h + .085; g.position.set(-.12, y, z); G.add(g);
+          const sk = new THREE.Group(); sk.position.set(-.56, y + 1.06, z + (q.js.length > 1 ? .02 : (i === 2 ? -.34 : .34))); sk.rotation.set(0, Math.PI, 0); G.add(sk); ['L', 'R'].forEach((k, e) => { const s = J['ski' + k], hd = new THREE.Group(); hd.rotation.set(0, 0, Math.PI / 2 + .05); hd.position.set(0, 0, e ? .07 : -.07); s.position.set(0, 0, 0); hd.add(s); sk.add(hd); }); // narty stoją za skoczkiem
+          const md = new THREE.Group(), rb = mat('#1d4f9c'); for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.006, .285, .024), rb); b.position.set(.118, .055, s * .040); b.rotation.set(s * -.27, 0, .16); md.add(b); } const d = new THREE.Mesh(new THREE.CylinderGeometry(.052, .052, .012, 28).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: ['#ffcf3a', '#d5dde6', '#d08a4c'][i], roughness: .28, metalness: .55, emissive: ['#6b4a00', '#3a4048', '#4a2400'][i], emissiveIntensity: .5 })); d.position.set(.148, -.09, 0); md.add(d); J.chest.add(md);
+          men.push({ g, J, y, i, n, sk, md, ch: Body.cheer(j, 'pod'), t: 0 }); g.visible = sk.visible = false;
+        });
+      });
+      // maszty z flagami: podnoszą się, gdy na podium stoją już wszyscy
+      const flags = L.map((q, i) => { const z = Z[i] * (team ? .8 : 1.35), top = [6.2, 5.5, 5.1][i], pole = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, top + .3, 8).translate(0, top / 2, 0), mat('#e6eaef')); pole.position.set(-3.2, 0, z); G.add(pole); const f = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.12, 14, 1).translate(.85, 0, 0), mat('#fff', { map: img(q.flag, 256, 168), side: THREE.DoubleSide })); f.rotation.y = Math.PI / 2; f.position.set(-3.2, 1, z); G.add(f); return { f, top }; });
+      const bn = canvasTex(1024, 96, (c, W, Hh) => { c.fillStyle = '#d8202f'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#fff'; c.font = 'italic 900 62px Arial'; c.textAlign = 'center'; c.fillText('NASZE SKOKI', W / 2, 70); }), bw = wd * 3 + 1.4; box(.04, .42, Math.min(bw, 4.48), [mat('#fff', { map: bn }), red, red, red, red, red], 2.02, -.17, 0);
+      const zt = img(znak, 256, 256, 'rgba(0,0,0,0)'); if (znak) for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: zt, transparent: true, toneMapped: false, color: this.L.lamps ? '#dcdcdc' : '#fff' })); b.rotation.y = Math.PI / 2; b.position.set(-1.9, 1.15, s * (wd * 1.5 + 1.75)); G.add(b); const s1 = box(.05, 1.6, .05, white, -1.94, .55, s * (wd * 1.5 + 1.75)); s1.renderOrder = -1; }
+      // konfetti
+      const n = this.low ? 260 : 700, P = new Float32Array(n * 3), C = new Float32Array(n * 3), V = [], cl = ['#ffd34d', '#d8202f', '#ffffff', '#2b6cc4', '#22a35a'].map(q => new THREE.Color(q)); for (let i = 0; i < n; i++) { P[i * 3] = -2.5 + Math.random() * 7; P[i * 3 + 1] = -50; P[i * 3 + 2] = (Math.random() - .5) * (bw + 6); const c = cl[i % 5]; C.set([c.r, c.g, c.b], i * 3); V.push([Math.random() * 6.3, .9 + Math.random() * .9, 3 + Math.random() * 5]); }
+      const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(P, 3)); cg.setAttribute('color', new THREE.BufferAttribute(C, 3)); const conf = new THREE.Points(cg, new THREE.PointsMaterial({ size: .07, vertexColors: true })); conf.frustumCulled = false; G.add(conf);
+      this.pod = { G, men, flags, conf, V, t: 0, H, Z, x0, y0, team, wd, all: 0 }; if (this.rig) this.rig.visible = false; if (this.blob) this.blob.visible = false; return this.pod;
+    }
+    podEnd() { const q = this.pod; if (!q) return; this.pod = null; this.scene.remove(q.G); const K = new Set(); q.G.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.skeleton) K.add(o.skeleton); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); }); K.forEach(k => k.dispose()); }
+    // shot: 3, 2, 1 to zbliżenia na kolejne miejsca, 0 to całe podium; side: przesunięcie kadru, gdy obok stoi tabela
+    podTick(dt, shot, side) {
+      const q = this.pod, C = this.cam; if (!q) return; if (q.shot !== shot) { q.shot = shot; q.st = 0; if (!shot) q.men.forEach(m => { m.t = 0; }); } q.st += dt; this.t += dt; const P = this.port, t = q.st;
+      for (const m of q.men) { const on = !shot || m.i + 1 >= shot; m.g.visible = m.sk.visible = on; if (!on) continue; m.t += dt; const act = !shot || m.i + 1 === shot, b = Body.hero(m.J, Math.max(0, m.t - m.n * .12) + (act ? 0 : 0), act ? m.ch : 'spokoj', true, 0); m.g.position.y = m.y + b.hy - .055 + b.up; m.g.rotation.y = b.turn; }
+      if (!shot) q.all += dt; const up = clamp((q.all - .5) / 5, 0, 1); q.flags.forEach((f, i) => { f.f.visible = q.all > 0; f.f.position.y = lerp(1.1, f.top - .6, up * up * (3 - 2 * up)); const A = f.f.geometry.attributes.position; for (let k = 0; k < A.count; k++) { const x = A.getX(k); A.setZ(k, Math.sin(x * 4 - this.t * 5 + i) * .07 * x); } A.needsUpdate = true; });
+      if (q.all > 0) { const A = q.conf.geometry.attributes.position; for (let i = 0; i < A.count; i++) { const v = q.V[i]; let y = A.getY(i); if (y < -40) y = q.all > .2 && q.all < 7 ? 4 + v[2] : y; else { y -= v[1] * dt; if (y < .1) y = q.all < 9 ? 6 + v[2] * .4 : -50; } A.setY(i, y); A.setX(i, A.getX(i) + Math.sin(this.t * 2 + v[0]) * dt * .25); } A.needsUpdate = true; }
+      C.clearViewOffset(); let x, y, z, tx = 0, ty, tz, fov;
+      if (shot) { const i = shot - 1, h = q.H[i], w = q.team ? 1.75 : 1; x = (P ? 5.9 : 4.7) * w; y = h + 1.35 + .1 * t; z = q.Z[i] + (i === 1 ? -.9 : .9) * (1 - .12 * t) * w; ty = h + (P ? 1.0 : 1.12); tz = q.Z[i]; fov = P ? 34 : 28; this.shift(P ? 0 : .13, P ? .06 : 0); }
+      else { const k = 1 - Math.exp(-t * .55), R = (P ? 9.4 : 7.4) * (q.team ? 1.75 : 1); x = R * lerp(1.18, 1, k) * (side && !P ? 1.16 : 1); y = lerp(3.4, 2.35, k); z = lerp(3.2, .9, k); ty = P ? 1.5 : side ? 1.95 : 1.6; tz = 0; fov = P ? 44 : 36; if (side) this.shift(side[0], side[1]); }
+      C.fov = fov; C.position.set(q.x0 + x, Math.max(q.y0 + y, this.ground(q.x0 + x, z) + .6), z); C.lookAt(q.x0 + tx, q.y0 + ty, tz); C.updateProjectionMatrix(); const d = this.L.dir; this.sun.target.position.set(q.x0, q.y0, 0); this.sun.position.set(q.x0 + (this.L.dir[0] < 0 ? 60 : d[0] * 80), q.y0 + 55, d[2] * 80); this.tail(dt);
     }
     tail(dt) { this.dome.position.copy(this.cam.position); if (this.flakes) { const F = this.flakes, A = F.geometry.attributes.position, c = this.cam.position; for (let i = 0; i < A.count; i++) { let y = A.getY(i) - dt * 2.6, x = A.getX(i) - dt * (this.cond.wind || 0) * 1.2; const wx = ((x - c.x) % 60 + 90) % 60 - 30, wy = ((y - c.y) % 60 + 90) % 60 - 30, wz = ((A.getZ(i) - c.z) % 60 + 90) % 60 - 30; A.setXYZ(i, c.x + wx, c.y + wy, c.z + wz); } A.needsUpdate = true; } this.r.render(this.scene, this.cam); }
     // Plansza z postacią: ten sam model skoczka narysowany drugi raz, w okienku nad nazwiskiem. Panel kończy się na barkach, głowa wystaje ponad nim.
@@ -347,7 +406,7 @@
       const S = this.hs3, C = this.hcam, e = 1 - Math.pow(1 - q.k, 3), P = g.position.clone(), R = g.rotation.clone(), vis = g.visible, up = this.scene;
       const cy = 1.35, D = 4.9, a = .52 - .16 * Math.min(1, q.t / 3), H = 2 * D * Math.tan(10 * Math.PI / 180), dy = (1 - e) * H; C.position.set(Math.cos(a) * D, cy + dy + .06, Math.sin(a) * D); C.lookAt(0, cy + dy, 0); C.aspect = q.w / q.h; C.updateProjectionMatrix();
       const n = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); this.hpan.position.copy(n).multiplyScalar(-.9).setY(.80); this.hpan.scale.set(H * C.aspect * 1.2, 1.5, 1); this.hpan.lookAt(C.position.x * 9, this.hpan.position.y, C.position.z * 9);
-      Body.hero(this.J, q.t); g.position.set(0, .84, 0); g.rotation.set(0, 0, 0); g.visible = true; S.add(g);
+      const b = Body.hero(this.J, q.t, q.ch); g.position.set(0, b.hy - .06 + b.up, 0); g.rotation.set(0, b.turn, 0); g.visible = true; S.add(g);
       const ac = r.autoClear; r.autoClear = false; r.setScissorTest(true); r.setScissor(q.x, q.y, q.w, q.h); r.setViewport(q.x, q.y, q.w, q.h); r.clearDepth(); r.render(S, C);
       const z = r.getSize(new THREE.Vector2()); r.setScissorTest(false); r.setViewport(0, 0, z.x, z.y); r.autoClear = ac; up.add(g); g.position.copy(P); g.rotation.copy(R); g.visible = vis;
     }

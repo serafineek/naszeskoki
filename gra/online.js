@@ -70,7 +70,7 @@ window.Online = (() => {
   const rank = r => R.P.filter(p => p.in && p.res[r - 1]).map(p => ({ p, t: p.res.slice(0, r).reduce((a, q) => a + (q ? q.t : 0), 0), d: p.res[r - 1].d })).sort((a, b) => b.t - a.t);
   const lead = () => { const l = rank(R.round).filter(x => x.p.id !== R.me)[0], f = R.round === 2 && me().res[0]; return `${f ? `<div><small>1. seria</small><b>${A.nf(f.d)} m</b><small>${A.nf(f.t)} pkt</small></div>` : ''}<div class="ld"><small>Prowadzi</small><b>${l ? A.nf(l.d) + ' m' : 'Nikt'}</b><small>${l ? A.esc(l.p.name) + ', ' + A.nf(l.t) + ' pkt' : 'Jeszcze nikt nie skoczył'}</small></div><div><small>Czas na skok</small><b data-left>${left()} s</b><small>${R.P.filter(p => p.in && p.res[R.round - 1]).length} z ${R.P.filter(p => p.in).length} po skoku</small></div>`; };
   function jump() {
-    view = 'jump'; if (A.play) A.endPlay(); const h = A.hill(R.hill), k = R.k, rd = R.round, bib = me().bib, o = Object.assign({}, R.o, { j: Object.assign({}, R.look, { bib }) }), send1 = m => send(Object.assign({ t: 'res', k }, m));
+    view = 'jump'; if (A.play) A.endPlay(); const h = A.hill(R.hill), k = R.k, rd = R.round, bib = me().bib, o = Object.assign({}, R.o, { j: Object.assign({}, R.look, { bib, ch: Object.fromEntries(Body.SLOTS.map(q => [q[0], Body.cheer(A.J(A.S.sel[0]), q[0])])) }) }), send1 = m => send(Object.assign({ t: 'res', k }, m));
     A.startJump(h, R.cond, o, { human: true, help: R.opt.help, pos: bib, sub: `Online, ${rd === 1 ? '1. seria' : 'seria finałowa'}`, info: () => `<div class="tv" id="oinf">${lead()}</div>`, onEnd(r, P) { A.best(h, r, P); send1({ gate: P.o.gate, rec: SIM.pack(P.rec) }); }, done: () => { if (R) table(); }, quit: () => { send1({}); if (R) table(); } });
   }
   function replay(d) {
